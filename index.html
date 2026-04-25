@@ -1,0 +1,1385 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Topography SVG Generator</title>
+        <style>
+            :root {
+                --bg: #080810;
+                --panel: #0e0f1a;
+                --text: #e2e8f0;
+                --muted: #64748b;
+                --accent: #5effa0;
+                --accent-dk: #38d97a;
+                --border: #1a1b2e;
+                --input: #0a0b14;
+                --hover: #141520;
+            }
+            *,
+            *::before,
+            *::after {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+            html,
+            body {
+                height: 100%;
+                background: var(--bg);
+                color: var(--text);
+                font:
+                    13px/1.5 system-ui,
+                    -apple-system,
+                    Segoe UI,
+                    Roboto,
+                    sans-serif;
+                overflow: hidden;
+            }
+            body {
+                display: grid;
+                grid-template-columns: 288px 1fr;
+            }
+
+            /* ── PANEL ── */
+            .panel {
+                background: var(--panel);
+                border-right: 1px solid var(--border);
+                height: 100vh;
+                overflow-y: auto;
+                overflow-x: hidden;
+                display: flex;
+                flex-direction: column;
+                scrollbar-width: thin;
+                scrollbar-color: var(--border) transparent;
+            }
+            .panel::-webkit-scrollbar {
+                width: 4px;
+            }
+            .panel::-webkit-scrollbar-thumb {
+                background: var(--border);
+                border-radius: 2px;
+            }
+            .panel-inner {
+                padding: 16px;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                flex: 1;
+            }
+
+            .panel-header h1 {
+                font-size: 15px;
+                font-weight: 600;
+                letter-spacing: 0.2px;
+            }
+            .panel-header p {
+                font-size: 11px;
+                color: var(--muted);
+                margin-top: 2px;
+            }
+
+            .divider {
+                height: 1px;
+                background: var(--border);
+            }
+
+            /* controls */
+            .ctrl {
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+            }
+            .ctrl-label {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .ctrl-label > span:first-child {
+                font-size: 10px;
+                text-transform: uppercase;
+                letter-spacing: 0.6px;
+                color: var(--muted);
+            }
+            .val {
+                font-size: 11px;
+                color: var(--text);
+                font-variant-numeric: tabular-nums;
+                background: var(--input);
+                border: 1px solid var(--border);
+                border-radius: 4px;
+                padding: 1px 5px;
+                min-width: 34px;
+                text-align: right;
+            }
+
+            input[type="range"] {
+                -webkit-appearance: none;
+                width: 100%;
+                height: 3px;
+                background: var(--border);
+                border-radius: 2px;
+                outline: none;
+                cursor: pointer;
+            }
+            input[type="range"]::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                width: 13px;
+                height: 13px;
+                background: var(--accent);
+                border-radius: 50%;
+                cursor: pointer;
+                transition: transform 0.1s;
+            }
+            input[type="range"]:hover::-webkit-slider-thumb {
+                transform: scale(1.2);
+            }
+            input[type="range"]::-moz-range-thumb {
+                width: 13px;
+                height: 13px;
+                background: var(--accent);
+                border-radius: 50%;
+                border: none;
+                cursor: pointer;
+            }
+
+            .seed-row {
+                display: flex;
+                gap: 6px;
+            }
+            .seed-row input {
+                flex: 1;
+                padding: 7px 9px;
+                border-radius: 8px;
+                border: 1px solid var(--border);
+                background: var(--input);
+                color: var(--text);
+                font-size: 12px;
+                outline: none;
+            }
+            .seed-row input:focus {
+                border-color: var(--accent);
+            }
+
+            .color-row {
+                display: flex;
+                gap: 6px;
+                align-items: center;
+                flex-wrap: wrap;
+            }
+            .color-row label {
+                font-size: 10px;
+                text-transform: uppercase;
+                letter-spacing: 0.6px;
+                color: var(--muted);
+            }
+            input[type="color"] {
+                width: 32px;
+                height: 28px;
+                padding: 2px;
+                border-radius: 7px;
+                border: 1px solid var(--border);
+                background: var(--input);
+                cursor: pointer;
+            }
+
+            .presets {
+                display: flex;
+                gap: 5px;
+                flex-wrap: wrap;
+            }
+            .preset-btn {
+                width: 28px;
+                height: 28px;
+                border-radius: 7px;
+                border: 2px solid transparent;
+                cursor: pointer;
+                position: relative;
+                overflow: hidden;
+                transition:
+                    transform 0.1s,
+                    border-color 0.15s;
+            }
+            .preset-btn:hover {
+                transform: scale(1.1);
+            }
+            .preset-btn.active {
+                border-color: var(--accent);
+            }
+
+            .pills {
+                display: flex;
+                gap: 4px;
+            }
+            .pill {
+                width: 28px;
+                height: 26px;
+                border-radius: 6px;
+                border: 1px solid var(--border);
+                background: var(--input);
+                color: var(--muted);
+                font-size: 12px;
+                cursor: pointer;
+                display: grid;
+                place-items: center;
+                transition:
+                    background 0.1s,
+                    color 0.1s;
+            }
+            .pill.active {
+                background: var(--accent);
+                color: #080810;
+                border-color: transparent;
+                font-weight: 700;
+            }
+
+            input[type="number"],
+            select {
+                padding: 6px 8px;
+                border-radius: 7px;
+                border: 1px solid var(--border);
+                background: var(--input);
+                color: var(--text);
+                font-size: 12px;
+                outline: none;
+            }
+            input[type="number"]:focus,
+            select:focus {
+                border-color: var(--accent);
+            }
+
+            details > summary {
+                list-style: none;
+                cursor: pointer;
+                font-size: 10px;
+                color: var(--muted);
+                text-transform: uppercase;
+                letter-spacing: 0.6px;
+                display: flex;
+                align-items: center;
+                gap: 5px;
+                padding: 2px 0;
+                user-select: none;
+            }
+            details > summary::before {
+                content: "›";
+                font-size: 14px;
+                transition: transform 0.2s;
+                display: inline-block;
+            }
+            details[open] > summary::before {
+                transform: rotate(90deg);
+            }
+            .adv-body {
+                padding-top: 10px;
+                display: flex;
+                flex-direction: column;
+                gap: 11px;
+            }
+
+            .btn {
+                padding: 7px 11px;
+                border-radius: 9px;
+                border: 1px solid var(--border);
+                background: var(--hover);
+                color: var(--text);
+                font-size: 12px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 5px;
+                transition:
+                    background 0.1s,
+                    transform 0.1s;
+                white-space: nowrap;
+            }
+            .btn:hover {
+                background: #1c1e30;
+                transform: translateY(-1px);
+            }
+            .btn:active {
+                transform: translateY(0);
+            }
+            .btn.primary {
+                background: var(--accent);
+                border-color: transparent;
+                color: #060610;
+                font-weight: 700;
+                font-size: 13px;
+            }
+            .btn.primary:hover {
+                background: var(--accent-dk);
+            }
+
+            .dice {
+                width: 32px;
+                height: 32px;
+                border-radius: 8px;
+                border: 1px solid var(--border);
+                background: var(--input);
+                cursor: pointer;
+                display: grid;
+                place-items: center;
+                font-size: 15px;
+                flex-shrink: 0;
+                transition:
+                    background 0.1s,
+                    transform 0.1s;
+            }
+            .dice:hover {
+                background: var(--hover);
+                transform: scale(1.06);
+            }
+
+            .invert-btn {
+                padding: 4px 8px;
+                border-radius: 6px;
+                border: 1px solid var(--border);
+                background: var(--input);
+                color: var(--muted);
+                font-size: 11px;
+                cursor: pointer;
+                margin-left: auto;
+                transition:
+                    color 0.1s,
+                    background 0.1s;
+            }
+            .invert-btn:hover {
+                color: var(--text);
+                background: var(--hover);
+            }
+            .trans-btn {
+                width: 26px;
+                height: 28px;
+                border-radius: 6px;
+                border: 1px solid var(--border);
+                background: var(--input);
+                color: var(--muted);
+                font-size: 14px;
+                cursor: pointer;
+                display: grid;
+                place-items: center;
+                transition: background 0.1s, color 0.1s, border-color 0.1s;
+                flex-shrink: 0;
+            }
+            .trans-btn:hover { background: var(--hover); color: var(--text); }
+            .trans-btn.active {
+                background: var(--accent);
+                color: #080810;
+                border-color: transparent;
+            }
+            input[type="color"].dimmed { opacity: 0.25; pointer-events: none; }
+            .canvas-wrap.bg-transparent {
+                background: repeating-conic-gradient(#555 0% 25%, #333 25% 50%) 0 0 / 20px 20px !important;
+            }
+
+            .actions {
+                display: flex;
+                flex-direction: column;
+                gap: 7px;
+            }
+            .act-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr 1fr;
+                gap: 5px;
+            }
+
+            .panel-footer {
+                margin-top: auto;
+                padding-top: 6px;
+                font-size: 11px;
+                color: var(--muted);
+                text-align: center;
+                line-height: 1.7;
+            }
+            .panel-footer a {
+                color: var(--accent);
+                text-decoration: none;
+            }
+            .panel-footer a:hover {
+                text-decoration: underline;
+            }
+            kbd {
+                font-family: monospace;
+                background: var(--border);
+                border-radius: 3px;
+                padding: 1px 4px;
+                font-size: 10px;
+            }
+
+            /* ── CANVAS ── */
+            .canvas-wrap {
+                height: 100vh;
+                display: grid;
+                place-items: center;
+                background: #ffffff;
+                position: relative;
+                overflow: hidden;
+                padding: 20px;
+                transition: background 0.3s;
+            }
+            svg#svg {
+                max-width: 100%;
+                max-height: 100%;
+                border-radius: 12px;
+                box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+                display: block;
+            }
+
+            .loading-overlay {
+                position: absolute;
+                inset: 20px;
+                border-radius: 12px;
+                background: rgba(8, 8, 16, 0.65);
+                display: grid;
+                place-items: center;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.2s;
+            }
+            .loading-overlay.on {
+                opacity: 1;
+                pointer-events: auto;
+            }
+            .spinner {
+                width: 34px;
+                height: 34px;
+                border: 3px solid var(--border);
+                border-top-color: var(--accent);
+                border-radius: 50%;
+                animation: spin 0.65s linear infinite;
+            }
+            @keyframes spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+
+            .toast {
+                position: fixed;
+                right: 18px;
+                bottom: 18px;
+                padding: 9px 13px;
+                border-radius: 9px;
+                background: #1a1b2e;
+                color: var(--text);
+                border: 1px solid var(--border);
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+                font-size: 12px;
+                z-index: 9999;
+                animation: slideUp 0.18s ease;
+            }
+            @keyframes slideUp {
+                from {
+                    transform: translateY(6px);
+                    opacity: 0;
+                }
+                to {
+                    transform: translateY(0);
+                    opacity: 1;
+                }
+            }
+
+            @media (max-width: 860px) {
+                html,
+                body {
+                    overflow: auto;
+                    height: auto;
+                }
+                body {
+                    grid-template-columns: 1fr;
+                    grid-template-rows: auto 1fr;
+                }
+                .panel {
+                    height: auto;
+                    overflow: visible;
+                    border-right: none;
+                    border-bottom: 1px solid var(--border);
+                }
+                .canvas-wrap {
+                    height: 65vw;
+                    min-height: 280px;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <aside class="panel">
+            <div class="panel-inner">
+                <div class="panel-header">
+                    <h1>Topography Generator</h1>
+                    <p>Seeded SVG contour maps</p>
+                </div>
+
+                <div class="divider"></div>
+
+                <div class="ctrl">
+                    <div class="ctrl-label"><span>Seed</span></div>
+                    <div class="seed-row">
+                        <input
+                            type="text"
+                            id="seed"
+                            placeholder="random if empty"
+                            autocomplete="off"
+                            spellcheck="false"
+                        />
+                        <button class="dice" id="dice" title="Random seed">
+                            🎲
+                        </button>
+                    </div>
+                </div>
+
+                <div class="ctrl">
+                    <div class="ctrl-label"><span>Theme</span></div>
+                    <div class="presets" id="presets"></div>
+                </div>
+
+                <div class="ctrl">
+                    <div class="ctrl-label"><span>Colors</span></div>
+                    <div class="color-row">
+                        <label>Stroke</label>
+                        <input type="color" id="strokeC" value="#059669">
+                        <button class="trans-btn" id="strokeNone" title="No stroke">∅</button>
+                        <label>BG</label>
+                        <input type="color" id="bgC" value="#000000">
+                        <button class="trans-btn" id="bgNone" title="Transparent BG">∅</button>
+                        <button class="invert-btn" id="invert">⇄ Invert</button>
+                    </div>
+                </div>
+
+                <div class="ctrl">
+                    <div class="ctrl-label">
+                        <span>Lines</span
+                        ><span class="val" id="linesOut">20</span>
+                    </div>
+                    <input
+                        type="range"
+                        id="lines"
+                        min="3"
+                        max="80"
+                        value="20"
+                    />
+                </div>
+
+                <div class="ctrl">
+                    <div class="ctrl-label">
+                        <span>Noise Scale</span
+                        ><span class="val" id="scaleOut">2.4</span>
+                    </div>
+                    <input
+                        type="range"
+                        id="scale"
+                        min="0.4"
+                        max="7"
+                        step="0.1"
+                        value="2.4"
+                    />
+                </div>
+
+                <div class="ctrl">
+                    <div class="ctrl-label">
+                        <span>Detail (px grid)</span
+                        ><span class="val" id="stepOut">8</span>
+                    </div>
+                    <input
+                        type="range"
+                        id="step"
+                        min="3"
+                        max="22"
+                        step="1"
+                        value="8"
+                    />
+                </div>
+
+                <div class="ctrl">
+                    <div class="ctrl-label">
+                        <span>Smoothness</span
+                        ><span class="val" id="smoothnessOut">0.85</span>
+                    </div>
+                    <input
+                        type="range"
+                        id="smoothness"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        value="0.85"
+                    />
+                </div>
+
+                <div class="ctrl">
+                    <div class="ctrl-label">
+                        <span>Stroke Width</span
+                        ><span class="val" id="strokeWOut">2</span>
+                    </div>
+                    <input
+                        type="range"
+                        id="strokeW"
+                        min="0.3"
+                        max="6"
+                        step="0.1"
+                        value="2"
+                    />
+                </div>
+
+                <div class="divider"></div>
+
+                <details>
+                    <summary>Advanced</summary>
+                    <div class="adv-body">
+                        <div class="ctrl">
+                            <div class="ctrl-label"><span>Octaves</span></div>
+                            <div class="pills" id="octavePills"></div>
+                        </div>
+
+                        <div class="ctrl">
+                            <div class="ctrl-label">
+                                <span>Gain</span
+                                ><span class="val" id="gainOut">0.5</span>
+                            </div>
+                            <input
+                                type="range"
+                                id="gain"
+                                min="0.2"
+                                max="0.85"
+                                step="0.05"
+                                value="0.5"
+                            />
+                        </div>
+
+                        <div class="ctrl">
+                            <div class="ctrl-label">
+                                <span>Lacunarity</span
+                                ><span class="val" id="lacOut">2.0</span>
+                            </div>
+                            <input
+                                type="range"
+                                id="lac"
+                                min="1.5"
+                                max="3.5"
+                                step="0.1"
+                                value="2.0"
+                            />
+                        </div>
+
+                        <div class="ctrl">
+                            <div class="ctrl-label"><span>Mask</span></div>
+                            <div
+                                style="
+                                    display: flex;
+                                    gap: 6px;
+                                    align-items: center;
+                                "
+                            >
+                                <select id="mask">
+                                    <option value="none">None</option>
+                                    <option value="circle">Circle</option>
+                                    <option value="roundrect">
+                                        Rounded Rect
+                                    </option>
+                                </select>
+                                <input
+                                    type="number"
+                                    id="pad"
+                                    min="0"
+                                    max="200"
+                                    step="4"
+                                    value="24"
+                                    title="Mask padding px"
+                                    style="width: 56px"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="ctrl">
+                            <div class="ctrl-label">
+                                <span>Canvas Size (px)</span>
+                            </div>
+                            <div
+                                style="
+                                    display: flex;
+                                    gap: 6px;
+                                    align-items: center;
+                                "
+                            >
+                                <input
+                                    type="number"
+                                    id="cw"
+                                    min="200"
+                                    max="4096"
+                                    step="10"
+                                    value="1600"
+                                    style="width: 68px"
+                                />
+                                <span style="color: var(--muted)">×</span>
+                                <input
+                                    type="number"
+                                    id="ch"
+                                    min="200"
+                                    max="4096"
+                                    step="10"
+                                    value="800"
+                                    style="width: 68px"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </details>
+
+                <div class="divider"></div>
+
+                <div class="actions">
+                    <button class="btn primary" id="gen">⟳ Regenerate</button>
+                    <div class="act-grid">
+                        <button class="btn" id="copy">Copy SVG</button>
+                        <button class="btn" id="dl">Download</button>
+                        <button class="btn" id="png">PNG</button>
+                    </div>
+                </div>
+
+                <div class="panel-footer">
+                    by
+                    <a
+                        href="https://jon.stroh.io"
+                        target="_blank"
+                        rel="noopener"
+                        >Jon Stroh</a
+                    ><br />
+                    <kbd>Space</kbd> new seed · <kbd>I</kbd> invert
+                </div>
+            </div>
+        </aside>
+
+        <main class="canvas-wrap">
+            <svg
+                id="svg"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 1600 800"
+                role="img"
+                aria-label="Topographic contour map"
+            ></svg>
+            <div class="loading-overlay" id="overlay">
+                <div class="spinner"></div>
+            </div>
+        </main>
+
+        <script>
+            (function () {
+                "use strict";
+
+                /* ── Themes — lead with v1's exact color swatches ── */
+                const THEMES = [
+                    { name: "Classic",      bg: "#ffffff", stroke: "#71717a" },
+                    { name: "Black",        bg: "#ffffff", stroke: "#000000" },
+                    { name: "Indigo",       bg: "#ffffff", stroke: "#3730a3" },
+                    { name: "Sky",          bg: "#ffffff", stroke: "#60a5fa" },
+                    { name: "Emerald",      bg: "#ffffff", stroke: "#059669" },
+                    { name: "Dark",         bg: "#080810", stroke: "#e2e8f0" },
+                    { name: "Emerald Dark", bg: "#000000", stroke: "#059669" },
+                ];
+
+                /* ── Worker source ── */
+                const WORKER = `
+'use strict';
+
+// ── Seeded 3-D simplex noise (Gustavson algorithm) ───────────────────────────
+function hashStr(s) {
+  if (!s) return (Math.random() * 2**31) >>> 0;
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+}
+
+function createSimplex(seed) {
+  // Build a seeded permutation table (256 entries, doubled to 512)
+  const s = hashStr(seed);
+  const p = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) p[i] = i;
+  // Fisher-Yates shuffle with LCG derived from seed
+  let rng = s >>> 0;
+  const rand = () => { rng = Math.imul(rng, 1664525) + 1013904223 >>> 0; return rng; };
+  for (let i = 255; i > 0; i--) {
+    const j = rand() % (i + 1);
+    const t = p[i]; p[i] = p[j]; p[j] = t;
+  }
+  const perm = new Uint8Array(512), permMod12 = new Uint8Array(512);
+  for (let i = 0; i < 512; i++) { perm[i] = p[i & 255]; permMod12[i] = perm[i] % 12; }
+
+  // Gradient vectors for 3D simplex
+  const grad3 = new Float32Array([
+    1,1,0, -1,1,0, 1,-1,0, -1,-1,0,
+    1,0,1, -1,0,1, 1,0,-1, -1,0,-1,
+    0,1,1,  0,-1,1, 0,1,-1,  0,-1,-1
+  ]);
+  const dot3 = (gi, x, y, z) => { const o=gi*3; return grad3[o]*x+grad3[o+1]*y+grad3[o+2]*z; };
+
+  const F3 = 1/3, G3 = 1/6;
+
+  return function(xin, yin, zin) {
+    const s3 = (xin+yin+zin)*F3;
+    const i=Math.floor(xin+s3), j=Math.floor(yin+s3), k=Math.floor(zin+s3);
+    const t=(i+j+k)*G3;
+    const x0=xin-(i-t), y0=yin-(j-t), z0=zin-(k-t);
+    let i1,j1,k1,i2,j2,k2;
+    if (x0>=y0) {
+      if (y0>=z0)      { i1=1;j1=0;k1=0;i2=1;j2=1;k2=0; }
+      else if (x0>=z0) { i1=1;j1=0;k1=0;i2=1;j2=0;k2=1; }
+      else             { i1=0;j1=0;k1=1;i2=1;j2=0;k2=1; }
+    } else {
+      if (y0<z0)       { i1=0;j1=0;k1=1;i2=0;j2=1;k2=1; }
+      else if (x0<z0)  { i1=0;j1=1;k1=0;i2=0;j2=1;k2=1; }
+      else             { i1=0;j1=1;k1=0;i2=1;j2=1;k2=0; }
+    }
+    const x1=x0-i1+G3, y1=y0-j1+G3, z1=z0-k1+G3;
+    const x2=x0-i2+2*G3, y2=y0-j2+2*G3, z2=z0-k2+2*G3;
+    const x3=x0-1+3*G3, y3=y0-1+3*G3, z3=z0-1+3*G3;
+    const ii=i&255, jj=j&255, kk=k&255;
+    const gi0=permMod12[ii+perm[jj+perm[kk]]];
+    const gi1=permMod12[ii+i1+perm[jj+j1+perm[kk+k1]]];
+    const gi2=permMod12[ii+i2+perm[jj+j2+perm[kk+k2]]];
+    const gi3=permMod12[ii+1+perm[jj+1+perm[kk+1]]];
+    let t0=0.6-x0*x0-y0*y0-z0*z0; const n0=t0<0?0:(t0*=t0,t0*t0*dot3(gi0,x0,y0,z0));
+    let t1=0.6-x1*x1-y1*y1-z1*z1; const n1=t1<0?0:(t1*=t1,t1*t1*dot3(gi1,x1,y1,z1));
+    let t2=0.6-x2*x2-y2*y2-z2*z2; const n2=t2<0?0:(t2*=t2,t2*t2*dot3(gi2,x2,y2,z2));
+    let t3=0.6-x3*x3-y3*y3-z3*z3; const n3=t3<0?0:(t3*=t3,t3*t3*dot3(gi3,x3,y3,z3));
+    return 32*(n0+n1+n2+n3); // [-1, 1]
+  };
+}
+
+function fbm(snoise, x, y, zBase, octaves, gain, lacunarity, freq0) {
+  let amp=1, freq=freq0, sum=0, norm=0;
+  for (let o=0; o<octaves; o++) {
+    sum  += amp * snoise(x*freq, y*freq, zBase + o*137.0);
+    norm += amp; amp *= gain; freq *= lacunarity;
+  }
+  return sum / norm; // [-1, 1]
+}
+
+function sampleField(W, H, step, seed, scale, octaves, gain, lacunarity) {
+  const nx=Math.floor(W/step), ny=Math.floor(H/step), nx1=nx+1;
+  const vals = new Float32Array(nx1*(ny+1));
+  const snoise = createSimplex(seed);
+  const freq0 = scale;
+  let min=Infinity, max=-Infinity, k=0;
+  for (let j=0; j<=ny; j++) {
+    for (let i=0; i<=nx; i++) {
+      const x=(i*step)/W, y=(j*step)/H;
+      const n = fbm(snoise, x, y, 0, octaves, gain, lacunarity, freq0);
+      vals[k]=n; if(n<min)min=n; if(n>max)max=n; k++;
+    }
+  }
+  return { nx, ny, nx1, step, vals, min, max };
+}
+
+// ── Ramer-Douglas-Peucker simplification ─────────────────────────────────────
+function rdp(pts, tol) {
+  if (pts.length <= 2) return pts;
+  const tol2 = tol * tol;
+  function dSeg2(px, py, ax, ay, bx, by) {
+    const dx=bx-ax, dy=by-ay;
+    if (dx===0 && dy===0) { const ex=px-ax,ey=py-ay; return ex*ex+ey*ey; }
+    const t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy)));
+    const ex=px-ax-t*dx, ey=py-ay-t*dy; return ex*ex+ey*ey;
+  }
+  function recurse(lo, hi, out) {
+    if (hi <= lo+1) { return; }
+    let maxD2=0, split=lo+1;
+    const ax=pts[lo][0],ay=pts[lo][1],bx=pts[hi][0],by=pts[hi][1];
+    for (let i=lo+1; i<hi; i++) {
+      const d2=dSeg2(pts[i][0],pts[i][1],ax,ay,bx,by);
+      if (d2>maxD2) { maxD2=d2; split=i; }
+    }
+    if (maxD2 > tol2) { recurse(lo,split,out); out.push(pts[split]); recurse(split,hi,out); }
+  }
+  const out=[pts[0]];
+  recurse(0, pts.length-1, out);
+  out.push(pts[pts.length-1]);
+  return out;
+}
+
+function interp(x1,y1,v1, x2,y2,v2, iso) {
+  const t=(iso-v1)/(v2-v1);
+  return [x1+(x2-x1)*t, y1+(y2-y1)*t];
+}
+const key = p => p[0].toFixed(3)+','+p[1].toFixed(3);
+
+function segmentsForIso(field, iso) {
+  const {nx,ny,nx1,step,vals} = field, segs=[];
+  for (let j=0; j<ny; j++) {
+    for (let i=0; i<nx; i++) {
+      const idx=j*nx1+i;
+      const v0=vals[idx], v1=vals[idx+1], v3=vals[idx+nx1], v2=vals[idx+nx1+1];
+      const x=i*step, y=j*step;
+      const on=(a,b)=>(a<iso)!==(b<iso);
+      const P={};
+      if(on(v0,v1)) P.t=interp(x,y,v0, x+step,y,v1, iso);
+      if(on(v1,v2)) P.r=interp(x+step,y,v1, x+step,y+step,v2, iso);
+      if(on(v2,v3)) P.b=interp(x+step,y+step,v2, x,y+step,v3, iso);
+      if(on(v3,v0)) P.l=interp(x,y+step,v3, x,y,v0, iso);
+      const K=Object.keys(P);
+      if (K.length===2) {
+        segs.push([P[K[0]],P[K[1]]]);
+      } else if (K.length===4) {
+        const d=((v0>iso)?1:0)+((v2>iso)?1:0);
+        if (d>0) { segs.push([P.t,P.l]); segs.push([P.r,P.b]); }
+        else     { segs.push([P.t,P.r]); segs.push([P.b,P.l]); }
+      }
+    }
+  }
+  return segs;
+}
+
+function stitch(segs) {
+  const used=new Array(segs.length).fill(false), map=new Map(), polys=[];
+  for (let i=0;i<segs.length;i++) {
+    const ka=key(segs[i][0]), kb=key(segs[i][1]);
+    if (!map.has(ka)) map.set(ka,[]);
+    if (!map.has(kb)) map.set(kb,[]);
+    map.get(ka).push({i,end:0}); map.get(kb).push({i,end:1});
+  }
+  for (let si=0;si<segs.length;si++) {
+    if (used[si]) continue;
+    used[si]=true;
+    const line=[segs[si][0],segs[si][1]];
+    // forward
+    for (let tail=line[line.length-1];;) {
+      const lst=map.get(key(tail))||[]; let f=-1,fl=0;
+      for (const {i} of lst) { if(used[i])continue; const s=segs[i]; if(key(s[0])===key(tail)){f=i;fl=0;break;} if(key(s[1])===key(tail)){f=i;fl=1;break;} }
+      if (f<0) break; used[f]=true; const nxt=fl?segs[f][0]:segs[f][1]; line.push(nxt); tail=nxt;
+    }
+    // backward
+    for (let head=line[0];;) {
+      const lst=map.get(key(head))||[]; let f=-1,fl=0;
+      for (const {i} of lst) { if(used[i])continue; const s=segs[i]; if(key(s[1])===key(head)){f=i;fl=0;break;} if(key(s[0])===key(head)){f=i;fl=1;break;} }
+      if (f<0) break; used[f]=true; const prv=fl?segs[f][1]:segs[f][0]; line.unshift(prv); head=prv;
+    }
+    polys.push({pts:line, closed:key(line[0])===key(line[line.length-1])});
+  }
+  return polys;
+}
+
+// Centripetal Catmull-Rom (alpha=0.5) -> cubic Bezier.
+// Weights tangents by chord length, preventing the cusps/kinks that
+// uniform CR produces when marching-squares points are unevenly spaced.
+function toPath(pts, closed, smoothness) {
+  if (pts.length<2) return '';
+  const n=pts.length;
+  if (smoothness<=0) {
+    let d='M '+pts[0][0].toFixed(2)+' '+pts[0][1].toFixed(2);
+    for (let i=1;i<n;i++) d+=' L '+pts[i][0].toFixed(2)+' '+pts[i][1].toFixed(2);
+    return closed ? d+' Z' : d;
+  }
+  const g=idx=>{
+    if (closed) return pts[(idx+n)%n];
+    if (idx<0)  { const a=pts[0],b=pts[1];     return [a[0]*2-b[0],a[1]*2-b[1]]; }
+    if (idx>=n) { const a=pts[n-1],b=pts[n-2]; return [a[0]*2-b[0],a[1]*2-b[1]]; }
+    return pts[idx];
+  };
+  // chord length raised to alpha=0.5 gives the knot interval
+  const kdt=(a,b)=>{ const dx=b[0]-a[0],dy=b[1]-a[1]; return Math.sqrt(Math.sqrt(dx*dx+dy*dy)||1e-4); };
+  let d='M '+pts[0][0].toFixed(2)+' '+pts[0][1].toFixed(2);
+  const last=closed?n:n-1;
+  for (let i=0;i<last;i++) {
+    const p0=g(i-1),p1=g(i),p2=g(i+1),p3=g(i+2);
+    const dt1=kdt(p0,p1), dt2=kdt(p1,p2), dt3=kdt(p2,p3);
+    const dt12=dt1+dt2, dt23=dt2+dt3;
+    // tangent at p1 and p2, scaled by smoothness
+    const m1x=smoothness*dt2*((p1[0]-p0[0])/dt1-(p2[0]-p0[0])/dt12+(p2[0]-p1[0])/dt2);
+    const m1y=smoothness*dt2*((p1[1]-p0[1])/dt1-(p2[1]-p0[1])/dt12+(p2[1]-p1[1])/dt2);
+    const m2x=smoothness*dt2*((p2[0]-p1[0])/dt2-(p3[0]-p1[0])/dt23+(p3[0]-p2[0])/dt3);
+    const m2y=smoothness*dt2*((p2[1]-p1[1])/dt2-(p3[1]-p1[1])/dt23+(p3[1]-p2[1])/dt3);
+    const c1x=p1[0]+m1x/3, c1y=p1[1]+m1y/3;
+    const c2x=p2[0]-m2x/3, c2y=p2[1]-m2y/3;
+    d+=' C '+c1x.toFixed(2)+' '+c1y.toFixed(2)+','+c2x.toFixed(2)+' '+c2y.toFixed(2)+','+p2[0].toFixed(2)+' '+p2[1].toFixed(2);
+  }
+  return closed ? d+' Z' : d;
+}
+
+onmessage = ({data:o}) => {
+  const {W,H,step,seed,scale,octaves,gain,lacunarity,lines,smoothness,strokeColor,strokeWidth,bg,mask,pad} = o;
+  const field = sampleField(W,H,step,seed,scale,octaves,gain,lacunarity);
+  const span=field.max-field.min;
+  const isos = Array.from({length:lines},(_,i)=>field.min+span*((i+1)/(lines+1)));
+
+  // cutout mode: stroke=none + visible bg → punch contour strokes through the bg rect via SVG mask
+  const cutout = strokeColor === 'none' && bg !== 'none';
+  const strokeAttr = 'fill="none" stroke="'+(cutout?'black':strokeColor)+'" stroke-width="'+strokeWidth+'" stroke-linecap="round" stroke-linejoin="round"';
+
+  // collect all contour path data strings
+  const ds=[];
+  const tol = Math.max(1.5, step * 0.5);
+  for (const iso of isos) {
+    const segs=segmentsForIso(field,iso);
+    const polys=stitch(segs);
+    for (const {pts,closed} of polys) {
+      if (pts.length<2) continue;
+      const simplified = rdp(pts, tol);
+      if (simplified.length<2) continue;
+      const d=toPath(simplified,closed,smoothness);
+      if (d) ds.push(d);
+    }
+  }
+
+  // build defs (clipPath and/or mask)
+  const defs=[];
+  let clipId='', maskId='';
+
+  if (mask!=='none') {
+    clipId='c'+Math.random().toString(36).slice(2,7);
+    const p=Math.max(0,Math.min(200,pad|0));
+    let shape='';
+    if (mask==='circle') {
+      const r=Math.min(W,H)/2-p;
+      shape='<circle cx="'+(W/2)+'" cy="'+(H/2)+'" r="'+Math.max(0,r)+'"/>';
+    } else {
+      const rx=Math.min(48,Math.floor(Math.min(W,H)*0.06));
+      shape='<rect x="'+p+'" y="'+p+'" width="'+(W-2*p)+'" height="'+(H-2*p)+'" rx="'+rx+'"/>';
+    }
+    defs.push('<clipPath id="'+clipId+'">'+shape+'</clipPath>');
+  }
+
+  if (cutout) {
+    // white = show bg, black stroked paths = cut through to transparency
+    maskId='m'+Math.random().toString(36).slice(2,7);
+    const mPaths=ds.map(d=>'<path d="'+d+'" '+strokeAttr+'/>').join('');
+    defs.push('<mask id="'+maskId+'"><rect width="'+W+'" height="'+H+'" fill="white"/>'+mPaths+'</mask>');
+  }
+
+  const out=[];
+  if (defs.length) out.push('<defs>'+defs.join('')+'</defs>');
+
+  if (bg !== 'none') {
+    const mAttr = maskId ? ' mask="url(#'+maskId+')"' : '';
+    const bgRect = '<rect width="'+W+'" height="'+H+'" fill="'+bg+'"'+mAttr+'/>';
+    out.push(clipId ? '<g clip-path="url(#'+clipId+')">'+bgRect+'</g>' : bgRect);
+  }
+
+  if (!cutout) {
+    const paths=ds.map(d=>'<path d="'+d+'" '+strokeAttr+'/>');
+    out.push(clipId
+      ? '<g clip-path="url(#'+clipId+')"><g id="contours">'+paths.join('')+'</g></g>'
+      : '<g id="contours">'+paths.join('')+'</g>');
+  }
+
+  postMessage({svgContent:out.join(''), W, H});
+};
+`;
+
+                /* ── App ── */
+                const $ = (id) => document.getElementById(id);
+                let worker = null,
+                    debTimer = null,
+                    octaves = 4,
+                    strokeTransparent = false,
+                    bgTransparent = false;
+
+                function setTransparent(which, on) {
+                    if (which === 'stroke') {
+                        strokeTransparent = on;
+                        $('strokeNone').classList.toggle('active', on);
+                        $('strokeC').classList.toggle('dimmed', on);
+                    } else {
+                        bgTransparent = on;
+                        $('bgNone').classList.toggle('active', on);
+                        $('bgC').classList.toggle('dimmed', on);
+                        document.querySelector('.canvas-wrap').classList.toggle('bg-transparent', on);
+                    }
+                }
+
+                function getOpts() {
+                    return {
+                        W: parseInt($("cw").value, 10) || 1600,
+                        H: parseInt($("ch").value, 10) || 800,
+                        lines: parseInt($("lines").value, 10),
+                        scale: parseFloat($("scale").value),
+                        step: parseInt($("step").value, 10),
+                        smoothness: parseFloat($("smoothness").value),
+                        strokeWidth: parseFloat($("strokeW").value),
+                        strokeColor: strokeTransparent ? 'none' : $("strokeC").value,
+                        bg: bgTransparent ? 'none' : $("bgC").value,
+                        seed: $("seed").value.trim(),
+                        octaves,
+                        gain: parseFloat($("gain").value),
+                        lacunarity: parseFloat($("lac").value),
+                        mask: $("mask").value,
+                        pad: parseInt($("pad").value, 10) || 24,
+                    };
+                }
+
+                function setLoading(on) {
+                    $("overlay").classList.toggle("on", on);
+                }
+
+                function toast(msg) {
+                    const t = document.createElement("div");
+                    t.className = "toast";
+                    t.textContent = msg;
+                    document.body.appendChild(t);
+                    setTimeout(() => {
+                        t.style.transition = "opacity .25s";
+                        t.style.opacity = "0";
+                        setTimeout(() => t.remove(), 260);
+                    }, 1600);
+                }
+
+                function regenerate(immediate = false) {
+                    clearTimeout(debTimer);
+                    const run = () => {
+                        if (worker) {
+                            worker.terminate();
+                            worker = null;
+                        }
+                        const opts = getOpts();
+                        const svg = $("svg");
+                        svg.setAttribute(
+                            "viewBox",
+                            "0 0 " + opts.W + " " + opts.H,
+                        );
+                        svg.innerHTML =
+                            '<rect width="' +
+                            opts.W +
+                            '" height="' +
+                            opts.H +
+                            '" fill="' +
+                            opts.bg +
+                            '"/>';
+                        if (opts.seed) {
+                            const p = new URLSearchParams(location.search);
+                            p.set('seed', opts.seed);
+                            history.replaceState(null, '', '?' + p.toString());
+                        } else {
+                            history.replaceState(null, '', location.pathname);
+                        }
+                        setLoading(true);
+                        const blob = new Blob([WORKER], {
+                            type: "application/javascript",
+                        });
+                        const url = URL.createObjectURL(blob);
+                        worker = new Worker(url);
+                        URL.revokeObjectURL(url);
+                        worker.onmessage = ({ data }) => {
+                            setLoading(false);
+                            svg.setAttribute(
+                                "viewBox",
+                                "0 0 " + data.W + " " + data.H,
+                            );
+                            svg.setAttribute("width", data.W);
+                            svg.setAttribute("height", data.H);
+                            svg.innerHTML = data.svgContent;
+                            // match canvas area bg to the SVG background for a clean surround;
+                            // show checker when bg or stroke is transparent so cutouts are visible
+                            const wrap = document.querySelector(".canvas-wrap");
+                            const showChecker = bgTransparent || strokeTransparent;
+                            wrap.classList.toggle('bg-transparent', showChecker);
+                            if (!showChecker) wrap.style.background = opts.bg;
+                            worker.terminate();
+                            worker = null;
+                        };
+                        worker.onerror = (err) => {
+                            setLoading(false);
+                            toast("Error: " + err.message);
+                            worker = null;
+                        };
+                        worker.postMessage(opts);
+                    };
+                    if (immediate) run();
+                    else debTimer = setTimeout(run, 220);
+                }
+
+                function copySVG() {
+                    navigator.clipboard
+                        .writeText($("svg").outerHTML)
+                        .then(() => toast("SVG copied ✅"))
+                        .catch(() => alert("Clipboard access denied."));
+                }
+
+                function downloadSVG() {
+                    const seed = $("seed").value || "random";
+                    const blob = new Blob([$("svg").outerHTML], {
+                        type: "image/svg+xml;charset=utf-8",
+                    });
+                    const a = Object.assign(document.createElement("a"), {
+                        href: URL.createObjectURL(blob),
+                        download: "topo-" + seed + ".svg",
+                    });
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+                }
+
+                function exportPNG() {
+                    const svg = $("svg");
+                    const W = parseInt(
+                        svg.getAttribute("width") ||
+                            svg.getAttribute("viewBox").split(" ")[2],
+                        10,
+                    );
+                    const H = parseInt(
+                        svg.getAttribute("height") ||
+                            svg.getAttribute("viewBox").split(" ")[3],
+                        10,
+                    );
+                    const img = new Image();
+                    img.onload = () => {
+                        const c = Object.assign(
+                            document.createElement("canvas"),
+                            { width: W, height: H },
+                        );
+                        c.getContext("2d").drawImage(img, 0, 0);
+                        c.toBlob((blob) => {
+                            const seed = $("seed").value || "random";
+                            const a = Object.assign(
+                                document.createElement("a"),
+                                {
+                                    href: URL.createObjectURL(blob),
+                                    download: "topo-" + seed + ".png",
+                                },
+                            );
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+                        }, "image/png");
+                    };
+                    img.onerror = () =>
+                        toast("PNG export failed — try in Chrome/Firefox.");
+                    img.src =
+                        "data:image/svg+xml;charset=utf-8," +
+                        encodeURIComponent(svg.outerHTML);
+                }
+
+                /* ── Build theme swatches ── */
+                function buildThemes() {
+                    const c = $("presets");
+                    THEMES.forEach((t, i) => {
+                        const btn = document.createElement("button");
+                        btn.className =
+                            "preset-btn" + (i === 0 ? " active" : "");
+                        btn.title = t.name;
+                        btn.style.background = t.bg;
+                        // stroke preview stripe
+                        const stripe = document.createElement("span");
+                        stripe.style.cssText =
+                            "position:absolute;bottom:4px;right:4px;width:42%;height:3px;border-radius:2px;background:" +
+                            t.stroke;
+                        btn.appendChild(stripe);
+                        btn.addEventListener("click", () => {
+                            $("bgC").value = t.bg;
+                            $("strokeC").value = t.stroke;
+                            setTransparent('stroke', false);
+                            setTransparent('bg', false);
+                            c.querySelectorAll(".preset-btn").forEach((b) =>
+                                b.classList.remove("active"),
+                            );
+                            btn.classList.add("active");
+                            regenerate();
+                        });
+                        c.appendChild(btn);
+                    });
+                }
+
+                /* ── Build octave pills ── */
+                function buildOctaves() {
+                    const c = $("octavePills");
+                    for (let n = 1; n <= 6; n++) {
+                        const btn = document.createElement("button");
+                        btn.className = "pill" + (n === 4 ? " active" : "");
+                        btn.textContent = n;
+                        btn.addEventListener("click", () => {
+                            octaves = n;
+                            c.querySelectorAll(".pill").forEach((b) =>
+                                b.classList.remove("active"),
+                            );
+                            btn.classList.add("active");
+                            regenerate();
+                        });
+                        c.appendChild(btn);
+                    }
+                }
+
+                /* ── Range mirror ── */
+                function mirror(id) {
+                    const el = $(id),
+                        out = $(id + "Out");
+                    if (!el || !out) return;
+                    out.textContent = el.value;
+                    el.addEventListener("input", () => {
+                        out.textContent = el.value;
+                    });
+                }
+
+                /* ── Init ── */
+                buildThemes();
+                buildOctaves();
+                [
+                    "lines",
+                    "scale",
+                    "step",
+                    "smoothness",
+                    "strokeW",
+                    "gain",
+                    "lac",
+                ].forEach(mirror);
+
+                document
+                    .querySelectorAll(
+                        "input[type=range], input[type=color], input[type=number], select",
+                    )
+                    .forEach((el) => {
+                        el.addEventListener("input", () => regenerate());
+                        el.addEventListener("change", () => regenerate());
+                    });
+
+                $("gen").addEventListener("click", () => regenerate(true));
+                $("dice").addEventListener("click", () => {
+                    $("seed").value = Math.random().toString(36).slice(2, 10);
+                    regenerate(true);
+                });
+                $("strokeNone").addEventListener("click", () => {
+                    setTransparent('stroke', !strokeTransparent);
+                    regenerate();
+                });
+                $("bgNone").addEventListener("click", () => {
+                    setTransparent('bg', !bgTransparent);
+                    regenerate();
+                });
+                $("invert").addEventListener("click", () => {
+                    const s = $("strokeC"), b = $("bgC"), tmp = s.value;
+                    const tmpNone = strokeTransparent;
+                    s.value = b.value; b.value = tmp;
+                    setTransparent('stroke', bgTransparent);
+                    setTransparent('bg', tmpNone);
+                    regenerate();
+                });
+                $("copy").addEventListener("click", copySVG);
+                $("dl").addEventListener("click", downloadSVG);
+                $("png").addEventListener("click", exportPNG);
+
+                document.addEventListener("keydown", (e) => {
+                    const tag = document.activeElement?.tagName;
+                    if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+                    if (e.code === "Space" || e.key === " ") {
+                        e.preventDefault();
+                        $("seed").value = Math.random()
+                            .toString(36)
+                            .slice(2, 10);
+                        regenerate(true);
+                    }
+                    if (e.key === "i" || e.key === "I") {
+                        const s = $("strokeC"), b = $("bgC"), tmp = s.value;
+                        const tmpNone = strokeTransparent;
+                        s.value = b.value; b.value = tmp;
+                        setTransparent('stroke', bgTransparent);
+                        setTransparent('bg', tmpNone);
+                        regenerate();
+                    }
+                });
+
+                const urlSeed = new URLSearchParams(location.search).get('seed');
+                $("seed").value = urlSeed || Math.random().toString(36).slice(2, 10);
+                regenerate(true);
+            })();
+        </script>
+    </body>
+</html>
